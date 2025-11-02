@@ -286,6 +286,26 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
     return results
 
 
+def get_user_input():
+    """
+    Get rational function input from the user.
+
+    Returns:
+        Tuple of (numerator_str, denominator_str)
+    """
+    print("Enter your rational function g(x) = numerator / denominator")
+    print()
+    print("Examples:")
+    print("  Numerator: -4x^2  or  -4*x**2  or  -4x²")
+    print("  Denominator: (x-1)(x+6)")
+    print()
+
+    numerator = input("Enter the numerator: ").strip()
+    denominator = input("Enter the denominator: ").strip()
+
+    return numerator, denominator
+
+
 def main():
     """
     Main function - runs the Rational Functions Analyzer.
@@ -300,19 +320,32 @@ def main():
     print("where p(x) and q(x) are polynomials.")
     print()
 
-    # Example from homework
-    print("-" * 60)
-    print("EXAMPLE: Your Homework Problem")
-    print("-" * 60)
+    while True:
+        print("-" * 60)
+
+        # Get input from user
+        numerator, denominator = get_user_input()
+
+        print()
+
+        # Analyze the function
+        try:
+            analyze_rational_function(numerator, denominator, verbose=True)
+        except Exception as e:
+            print(f"Error analyzing function: {e}")
+            print("Please check your input format and try again.")
+
+        print()
+
+        # Ask if user wants to continue
+        another = input("Analyze another function? (y/n): ").strip().lower()
+        if another != 'y' and another != 'yes':
+            break
+
+        print()
+
     print()
-
-    numerator = "-4x²"
-    denominator = "(x-1)(x+6)"
-
-    analyze_rational_function(numerator, denominator, verbose=True)
-
-    print()
-    print("Ready to solve your homework problems!")
+    print("Thank you for using Rational Functions Analyzer!")
     print()
 
 
