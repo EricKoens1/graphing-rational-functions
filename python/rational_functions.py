@@ -794,6 +794,49 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
     results['holes'] = holes
 
     if verbose:
+        # Display comprehensive summary
+        print("=" * 60)
+        print("SUMMARY OF ANALYSIS")
+        print("=" * 60)
+        print()
+        print(f"Function: g(x) = {numerator_str} / {denominator_str}")
+        print()
+        print("-" * 60)
+
+        # Domain
+        print("DOMAIN:")
+        print("-" * 60)
+        if excluded:
+            print(f"Domain restrictions: x ≠ {', '.join(format_number(x) for x in excluded)}")
+        else:
+            print("Domain restrictions: None (all real numbers)")
+        print()
+        print(f"Set-Builder Notation: {set_builder}")
+        print(f"Interval Notation:    {interval_notation}")
+        print()
+        print("-" * 60)
+
+        # Vertical Asymptotes
+        print("VERTICAL ASYMPTOTES:")
+        print("-" * 60)
+        if vertical_asymptotes:
+            for va in vertical_asymptotes:
+                print(f"x = {format_number(va)}")
+        else:
+            print("None")
+        print()
+        print("-" * 60)
+
+        # Holes
+        print("HOLES:")
+        print("-" * 60)
+        if holes:
+            for hole in holes:
+                print(f"x = {format_number(hole)}")
+        else:
+            print("None")
+        print()
+
         print("=" * 60)
 
     return results
