@@ -612,6 +612,147 @@ def format_set_builder_notation(excluded_values):
     return f"{{x | x {not_equal} {excluded_str}}}"
 
 
+def get_degree_and_leading_coefficient(expr_str):
+    """
+    Get the degree and leading coefficient of a polynomial expression.
+
+    Args:
+        expr_str: Polynomial expression string
+
+    Returns:
+        Tuple of (degree, leading_coefficient)
+    """
+    expr_str = expr_str.replace(" ", "").replace("**", "^")
+
+    # Find the highest degree term
+    max_degree = 0
+    leading_coef = 0
+
+    # Check for x^n terms
+    pattern = r'([+-]?\d*\.?\d*)x\^(\d+)'
+    matches = re.findall(pattern, expr_str)
+
+    for coef_str, degree_str in matches:
+        degree = int(degree_str)
+        if degree > max_degree:
+            max_degree = degree
+            if coef_str == '' or coef_str == '+':
+                leading_coef = 1
+            elif coef_str == '-':
+                leading_coef = -1
+            else:
+                leading_coef = float(coef_str)
+
+    # Check for x^2 (might be written as x2 or x^2)
+    if re.search(r'x\^?2', expr_str) and max_degree < 2:
+        pattern2 = r'([+-]?\d*\.?\d*)x\^?2'
+        match = re.search(pattern2, expr_str)
+        if match:
+            max_degree = 2
+            coef_str = match.group(1)
+            if coef_str == '' or coef_str == '+':
+                leading_coef = 1
+            elif coef_str == '-':
+                leading_coef = -1
+            else:
+                leading_coef = float(coef_str)
+
+    # Check for x^1 (just x)
+    if re.search(r'x(?!\^)', expr_str) and max_degree < 1:
+        pattern3 = r'([+-]?\d*\.?\d*)x(?!\^)'
+        match = re.search(pattern3, expr_str)
+        if match:
+            max_degree = 1
+            coef_str = match.group(1)
+            if coef_str == '' or coef_str == '+':
+                leading_coef = 1
+            elif coef_str == '-':
+                leading_coef = -1
+            else:
+                leading_coef = float(coef_str)
+
+    # Check for x^0 (constant only) - if no x found at all
+    if max_degree == 0 and not re.search(r'x', expr_str):
+        # It's just a constant
+        const_match = re.search(r'([+-]?\d+\.?\d*)', expr_str)
+        if const_match:
+            leading_coef = float(const_match.group(1))
+
+    return max_degree, leading_coef
+
+
+def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True):
+    """
+    Find the horizontal asymptote of a rational function.
+
+    Rules:
+    - If degree(numerator) < degree(denominator): y = 0
+    - If degree(numerator) = degree(denominator): y = leading_coef_num / leading_coef_den
+    - If degree(numerator) > degree(denominator): no horizontal asymptote
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        verbose: Show step-by-step work
+
+    Returns:
+        String describing the horizontal asymptote or None
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 3: FIND HORIZONTAL ASYMPTOTE")
+        print("-" * 60)
+        print()
+        print("Rule: Compare degrees of numerator and denominator")
+        print("  • If degree(p) < degree(q): y = 0")
+        print("  • If degree(p) = degree(q): y = (leading coef of p) / (leading coef of q)")
+        print("  • If degree(p) > degree(q): No horizontal asymptote")
+        print()
+
+    # Get degrees and leading coefficients
+    deg_num, leading_num = get_degree_and_leading_coefficient(numerator_str)
+    deg_den, leading_den = get_degree_and_leading_coefficient(denominator_str)
+
+    if verbose:
+        print(f"Numerator p(x) = {numerator_str}")
+        print(f"  Degree: {deg_num}")
+        print(f"  Leading coefficient: {format_number(leading_num)}")
+        print()
+        print(f"Denominator q(x) = {denominator_str}")
+        print(f"  Degree: {deg_den}")
+        print(f"  Leading coefficient: {format_number(leading_den)}")
+        print()
+
+    # Determine horizontal asymptote
+    if deg_num < deg_den:
+        result = "y = 0"
+        if verbose:
+            print(f"Since degree of numerator ({deg_num}) < degree of denominator ({deg_den}):")
+            print(f"Horizontal Asymptote: {result}")
+    elif deg_num == deg_den:
+        if leading_den != 0:
+            ratio = leading_num / leading_den
+            result = f"y = {format_number(ratio)}"
+            if verbose:
+                print(f"Since degree of numerator ({deg_num}) = degree of denominator ({deg_den}):")
+                print(f"Horizontal Asymptote: y = {format_number(leading_num)} / {format_number(leading_den)} = {format_number(ratio)}")
+        else:
+            result = None
+            if verbose:
+                print("Error: Leading coefficient of denominator is zero")
+    else:  # deg_num > deg_den
+        result = None
+        if verbose:
+            print(f"Since degree of numerator ({deg_num}) > degree of denominator ({deg_den}):")
+            print("Horizontal Asymptote: None")
+            print("(The function has an oblique/slant asymptote instead)")
+
+    if verbose:
+        print()
+
+    return result
+
+
 def find_zeros_of_expression(expr_str, verbose=False):
     """
     Find zeros of any expression (used for numerator zeros).
@@ -753,7 +894,8 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
         'domain_interval': '',
         'domain_set_builder': '',
         'vertical_asymptotes': [],
-        'holes': []
+        'holes': [],
+        'horizontal_asymptote': None
     }
 
     if verbose:
@@ -820,6 +962,12 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
     results['vertical_asymptotes'] = vertical_asymptotes
     results['holes'] = holes
 
+    # Find horizontal asymptote
+    horizontal_asymptote = find_horizontal_asymptote(
+        numerator_str, denominator_str, verbose=verbose
+    )
+    results['horizontal_asymptote'] = horizontal_asymptote
+
     if verbose:
         # Display comprehensive summary
         print("=" * 60)
@@ -860,6 +1008,16 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
         if holes:
             for hole in holes:
                 print(f"x = {format_number(hole)}")
+        else:
+            print("None")
+        print()
+        print("-" * 60)
+
+        # Horizontal Asymptote
+        print("HORIZONTAL ASYMPTOTE:")
+        print("-" * 60)
+        if horizontal_asymptote:
+            print(horizontal_asymptote)
         else:
             print("None")
         print()
