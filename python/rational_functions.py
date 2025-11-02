@@ -585,9 +585,131 @@ def format_set_builder_notation(excluded_values):
     return f"{{x | x {not_equal} {excluded_str}}}"
 
 
+def find_zeros_of_expression(expr_str, verbose=False):
+    """
+    Find zeros of any expression (used for numerator zeros).
+
+    Args:
+        expr_str: Expression string
+        verbose: Show work
+
+    Returns:
+        List of zeros
+    """
+    # Reuse the same logic as find_domain_exclusions
+    return find_domain_exclusions(expr_str, verbose=verbose)
+
+
+def find_vertical_asymptotes_and_holes(numerator_str, denominator_str, verbose=True):
+    """
+    Find vertical asymptotes and holes for a rational function.
+
+    Key concepts:
+    - If x=a makes denominator zero but NOT numerator zero → VERTICAL ASYMPTOTE
+    - If x=a makes BOTH numerator AND denominator zero → HOLE (removable discontinuity)
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        verbose: Show step-by-step work
+
+    Returns:
+        Tuple of (vertical_asymptotes_list, holes_list)
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 2: FIND VERTICAL ASYMPTOTES AND HOLES")
+        print("-" * 60)
+        print()
+        print("Key Rule:")
+        print("  • If x=a makes q(x)=0 but p(x)≠0 → VERTICAL ASYMPTOTE at x=a")
+        print("  • If x=a makes BOTH p(x)=0 AND q(x)=0 → HOLE at x=a")
+        print()
+
+    # Find zeros of denominator (these are candidates)
+    if verbose:
+        print("Finding zeros of denominator q(x):")
+        print(f"q(x) = {denominator_str}")
+        print()
+
+    denominator_zeros = find_domain_exclusions(denominator_str, verbose=False)
+
+    if verbose and denominator_zeros:
+        print(f"Zeros of denominator: {', '.join(format_number(z) for z in denominator_zeros)}")
+        print()
+    elif verbose:
+        print("Denominator has no real zeros.")
+        print("Therefore, NO vertical asymptotes and NO holes.")
+        print()
+        return [], []
+
+    # Find zeros of numerator
+    if verbose:
+        print("Finding zeros of numerator p(x):")
+        print(f"p(x) = {numerator_str}")
+        print()
+
+    numerator_zeros = find_zeros_of_expression(numerator_str, verbose=False)
+
+    if verbose and numerator_zeros:
+        print(f"Zeros of numerator: {', '.join(format_number(z) for z in numerator_zeros)}")
+        print()
+    elif verbose:
+        print("Numerator has no real zeros.")
+        print()
+
+    # Classify each denominator zero
+    vertical_asymptotes = []
+    holes = []
+
+    if verbose:
+        print("Analyzing each zero of the denominator:")
+        print()
+
+    for zero in denominator_zeros:
+        # Check if this zero also makes the numerator zero
+        is_also_numerator_zero = any(abs(zero - nz) < 0.0001 for nz in numerator_zeros)
+
+        if is_also_numerator_zero:
+            holes.append(zero)
+            if verbose:
+                print(f"  x = {format_number(zero)}: Makes BOTH p(x)=0 and q(x)=0 → HOLE")
+        else:
+            vertical_asymptotes.append(zero)
+            if verbose:
+                print(f"  x = {format_number(zero)}: Makes q(x)=0 but p(x)≠0 → VERTICAL ASYMPTOTE")
+
+    if verbose:
+        print()
+        print("-" * 60)
+        print("RESULTS:")
+        print("-" * 60)
+        print()
+
+        if vertical_asymptotes:
+            print("Vertical Asymptote(s):")
+            for va in vertical_asymptotes:
+                print(f"  x = {format_number(va)}")
+        else:
+            print("Vertical Asymptote(s): None")
+
+        print()
+
+        if holes:
+            print("Hole(s):")
+            for hole in holes:
+                print(f"  x = {format_number(hole)}")
+        else:
+            print("Hole(s): None")
+
+        print()
+
+    return vertical_asymptotes, holes
+
+
 def analyze_rational_function(numerator_str, denominator_str, verbose=True):
     """
-    Analyze a rational function and find its domain.
+    Analyze a rational function and find its domain, vertical asymptotes, and holes.
 
     Args:
         numerator_str: Numerator expression (e.g., "-4x^2" or "-4*x**2")
@@ -602,7 +724,9 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
         'denominator': denominator_str,
         'excluded_values': [],
         'domain_interval': '',
-        'domain_set_builder': ''
+        'domain_set_builder': '',
+        'vertical_asymptotes': [],
+        'holes': []
     }
 
     if verbose:
@@ -661,6 +785,15 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
         print("Interval Notation:")
         print(f"  {interval_notation}")
         print()
+
+    # Find vertical asymptotes and holes
+    vertical_asymptotes, holes = find_vertical_asymptotes_and_holes(
+        numerator_str, denominator_str, verbose=verbose
+    )
+    results['vertical_asymptotes'] = vertical_asymptotes
+    results['holes'] = holes
+
+    if verbose:
         print("=" * 60)
 
     return results
