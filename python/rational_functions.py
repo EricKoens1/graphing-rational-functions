@@ -94,7 +94,119 @@ def parse_factored_form(factor_str):
     return zeros
 
 
-def find_domain_exclusions(denominator_str):
+def parse_quadratic(quad_str):
+    """
+    Parse a quadratic expression like "x^2 + 9" or "x^2 - 5x + 6".
+
+    Args:
+        quad_str: String representing a quadratic (e.g., "x^2 + 9", "x^2-5x+6")
+
+    Returns:
+        Tuple of (a, b, c) coefficients for ax^2 + bx + c
+        or None if not a valid quadratic
+    """
+    # Remove spaces
+    s = quad_str.replace(" ", "").replace("**", "^")
+
+    # Initialize coefficients
+    a, b, c = 0, 0, 0
+
+    # Pattern for x^2 term: coefficient (optional) * x^2
+    x2_pattern = r'([+-]?\d*\.?\d*)x\^?2'
+    x2_match = re.search(x2_pattern, s)
+    if x2_match:
+        coef = x2_match.group(1)
+        if coef == '' or coef == '+':
+            a = 1
+        elif coef == '-':
+            a = -1
+        else:
+            a = float(coef)
+
+    # Pattern for x term: coefficient * x (but not x^2)
+    # Look for x not followed by ^2
+    x_pattern = r'([+-]?\d*\.?\d*)x(?!\^?2)'
+    x_match = re.search(x_pattern, s)
+    if x_match:
+        coef = x_match.group(1)
+        if coef == '' or coef == '+':
+            b = 1
+        elif coef == '-':
+            b = -1
+        else:
+            b = float(coef)
+
+    # Pattern for constant term: standalone number at the end
+    # First, remove the x^2 and x terms from consideration
+    temp_s = re.sub(r'[+-]?\d*\.?\d*x\^?2?', '', s)
+
+    # Now look for remaining numbers
+    const_pattern = r'([+-]?\d+\.?\d*)'
+    const_matches = re.findall(const_pattern, temp_s)
+    if const_matches:
+        # Take the last number found (the constant term)
+        c = float(const_matches[-1]) if const_matches else 0
+
+    return (a, b, c)
+
+
+def find_real_zeros_quadratic(a, b, c):
+    """
+    Find real zeros of a quadratic ax^2 + bx + c using the quadratic formula.
+
+    Args:
+        a, b, c: Coefficients of the quadratic
+
+    Returns:
+        List of real zeros, or empty list if no real zeros
+    """
+    # Calculate discriminant
+    discriminant = b**2 - 4*a*c
+
+    if discriminant < 0:
+        # No real zeros (complex zeros only)
+        return []
+    elif discriminant == 0:
+        # One repeated real zero
+        zero = -b / (2*a)
+        return [zero]
+    else:
+        # Two distinct real zeros
+        import math
+        sqrt_disc = math.sqrt(discriminant)
+        zero1 = (-b + sqrt_disc) / (2*a)
+        zero2 = (-b - sqrt_disc) / (2*a)
+        return sorted([zero1, zero2])
+
+
+def is_factored_form(expr_str):
+    """
+    Determine if an expression is in factored form.
+
+    Args:
+        expr_str: Expression string
+
+    Returns:
+        True if in factored form like (x-1)(x+6), False otherwise
+    """
+    # Check if it contains parentheses with factors
+    return bool(re.search(r'\([^)]*x[^)]*\)\s*\([^)]*x[^)]*\)', expr_str))
+
+
+def is_quadratic_form(expr_str):
+    """
+    Determine if an expression is in quadratic form.
+
+    Args:
+        expr_str: Expression string
+
+    Returns:
+        True if looks like a quadratic (has x^2), False otherwise
+    """
+    return bool(re.search(r'x\^?2', expr_str))
+
+
+def find_domain_exclusions(denominator_str, verbose=True):
     """
     Find the values excluded from the domain.
 
@@ -103,6 +215,7 @@ def find_domain_exclusions(denominator_str):
 
     Args:
         denominator_str: The denominator expression as a string
+        verbose: If True, show the factoring/solving process
 
     Returns:
         Sorted list of excluded x-values
@@ -110,8 +223,68 @@ def find_domain_exclusions(denominator_str):
     Example:
         denominator: "(x-1)(x+6)"
         Returns: [-6, 1]  (sorted)
+
+        denominator: "x^2 + 9"
+        Returns: []  (no real zeros)
     """
-    return parse_factored_form(denominator_str)
+    # Check if already in factored form
+    if is_factored_form(denominator_str):
+        if verbose:
+            print("Denominator is already in factored form.")
+            print()
+        return parse_factored_form(denominator_str)
+
+    # Check if it's a quadratic that needs factoring
+    elif is_quadratic_form(denominator_str):
+        if verbose:
+            print("Denominator is a quadratic expression.")
+            print("Attempting to find zeros using the quadratic formula...")
+            print()
+
+        # Parse the quadratic
+        a, b, c = parse_quadratic(denominator_str)
+
+        if verbose:
+            # Display in standard form
+            print(f"Standard form: {format_number(a)}x² ", end="")
+            if b >= 0:
+                print(f"+ {format_number(b)}x ", end="")
+            else:
+                print(f"- {format_number(abs(b))}x ", end="")
+            if c >= 0:
+                print(f"+ {format_number(c)}")
+            else:
+                print(f"- {format_number(abs(c))}")
+            print()
+
+            # Show discriminant
+            discriminant = b**2 - 4*a*c
+            print(f"Using quadratic formula: x = (-b ± √(b² - 4ac)) / (2a)")
+            print(f"Discriminant = b² - 4ac = {format_number(b)}² - 4({format_number(a)})({format_number(c)})")
+            print(f"Discriminant = {format_number(discriminant)}")
+            print()
+
+        # Find zeros
+        zeros = find_real_zeros_quadratic(a, b, c)
+
+        if verbose:
+            if not zeros:
+                print("Discriminant < 0: No real zeros exist!")
+                print("The denominator is never zero for any real number.")
+                print("Therefore, there are NO domain restrictions.")
+            elif len(zeros) == 1:
+                print(f"Discriminant = 0: One repeated zero at x = {format_number(zeros[0])}")
+            else:
+                print(f"Discriminant > 0: Two real zeros found:")
+                for z in zeros:
+                    print(f"  x = {format_number(z)}")
+            print()
+
+        return zeros
+
+    else:
+        # Unknown format - try to parse as factored form anyway
+        return parse_factored_form(denominator_str)
 
 
 def format_interval_notation(excluded_values):
@@ -240,28 +413,27 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
         print()
 
     # Find excluded values
-    excluded = find_domain_exclusions(denominator_str)
+    excluded = find_domain_exclusions(denominator_str, verbose=verbose)
     results['excluded_values'] = excluded
 
-    if verbose:
-        print("Setting denominator equal to zero:")
-        print(f"{denominator_str} = 0")
-        print()
-        print("Using the zero-product principle, each factor must equal zero:")
+    if verbose and excluded:
+        # Only show this section if there are excluded values from factored form
+        if is_factored_form(denominator_str):
+            print("Using the zero-product principle, each factor must equal zero:")
 
-        # Show individual equations
-        factors = re.findall(r'\([^)]+\)', denominator_str)
-        for factor in factors:
-            print(f"  {factor} = 0")
-        print()
+            # Show individual equations
+            factors = re.findall(r'\([^)]+\)', denominator_str)
+            for factor in factors:
+                print(f"  {factor} = 0")
+            print()
 
-        print("Solving for x:")
-        for x_val in excluded:
-            print(f"  x = {format_number(x_val)}")
-        print()
+            print("Solving for x:")
+            for x_val in excluded:
+                print(f"  x = {format_number(x_val)}")
+            print()
 
-        print(f"These values make the denominator zero, so they are EXCLUDED from the domain.")
-        print()
+            print(f"These values make the denominator zero, so they are EXCLUDED from the domain.")
+            print()
 
     # Format domain in both notations
     interval_notation = format_interval_notation(excluded)
