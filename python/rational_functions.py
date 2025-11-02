@@ -45,12 +45,12 @@ def parse_polynomial(poly_str):
 
 def parse_factored_form(factor_str):
     """
-    Parse factored form like "(x-1)(x+6)" to find the zeros.
+    Parse factored form like "(x-1)(x+6)" or "x(x+4)" to find the zeros.
 
     The zeros of the denominator are the excluded values for the domain.
 
     Args:
-        factor_str: String like "(x-1)(x+6)" or "(x+6)(x-1)"
+        factor_str: String like "(x-1)(x+6)" or "x(x+4)"
 
     Returns:
         List of zeros (values that make the expression equal to 0)
@@ -58,8 +58,18 @@ def parse_factored_form(factor_str):
     Algorithm:
     For each factor (x - a), the zero is at x = a
     For factor (x + b), the zero is at x = -b
+    For factor x (by itself), the zero is at x = 0
     """
     zeros = []
+
+    # Check for standalone x (not in parentheses, not x^2)
+    # This handles cases like "x(x+4)" where the first x means x=0
+    # Match x at the beginning or after operators, but not x^2 or part of a number
+    standalone_x_pattern = r'(?:^|[^\w])x(?![a-z]|\^)'
+    if re.search(standalone_x_pattern, factor_str):
+        # Check it's not part of x^2 or x^3, etc.
+        if not re.search(r'x\^', factor_str.split('(')[0]):
+            zeros.append(0.0)
 
     # Find all factors in the form (x ± number) or (number ± x)
     # Pattern matches: (x-1), (x+6), (x-3), etc.
@@ -74,6 +84,11 @@ def parse_factored_form(factor_str):
         else:
             # (x + b) means zero at x = -b
             zeros.append(-value)
+
+    # Also check for factors like (x) - just x in parentheses
+    if re.search(r'\(x\)', factor_str):
+        if 0.0 not in zeros:
+            zeros.append(0.0)
 
     # Also check for factors in reverse order: (number ± x)
     pattern2 = r'\((\d+(?:\.\d+)?)\s*([-+])\s*x\)'
@@ -187,10 +202,22 @@ def is_factored_form(expr_str):
         expr_str: Expression string
 
     Returns:
-        True if in factored form like (x-1)(x+6), False otherwise
+        True if in factored form like (x-1)(x+6) or x(x+4), False otherwise
     """
-    # Check if it contains parentheses with factors
-    return bool(re.search(r'\([^)]*x[^)]*\)\s*\([^)]*x[^)]*\)', expr_str))
+    # Check if it contains parentheses with factors like (x-1)(x+6)
+    if re.search(r'\([^)]*x[^)]*\)\s*\([^)]*x[^)]*\)', expr_str):
+        return True
+
+    # Also check for patterns like x(x+4) or (x)(...)
+    # where x is standalone followed by parentheses
+    if re.search(r'(?:^|[^\w])x\s*\([^)]*x[^)]*\)', expr_str):
+        return True
+
+    # Check for (x) followed by other factors
+    if re.search(r'\(x\)\s*\(', expr_str):
+        return True
+
+    return False
 
 
 def is_quadratic_form(expr_str):
