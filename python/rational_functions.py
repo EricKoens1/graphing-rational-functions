@@ -206,6 +206,71 @@ def is_quadratic_form(expr_str):
     return bool(re.search(r'x\^?2', expr_str))
 
 
+def is_linear_form(expr_str):
+    """
+    Determine if an expression is a simple linear form like "x - 7" or "2x + 3".
+
+    Args:
+        expr_str: Expression string
+
+    Returns:
+        True if looks like a linear expression (has x but no x^2), False otherwise
+    """
+    has_x = bool(re.search(r'x', expr_str))
+    has_x_squared = bool(re.search(r'x\^?2', expr_str))
+    has_parentheses = '(' in expr_str
+
+    # Linear if it has x, no x^2, and no parentheses (not factored form)
+    return has_x and not has_x_squared and not has_parentheses
+
+
+def parse_linear(linear_str):
+    """
+    Parse a linear expression like "x - 7" or "2x + 3" to find its zero.
+
+    Args:
+        linear_str: String representing a linear expression
+
+    Returns:
+        The zero of the linear expression
+
+    Algorithm:
+        For ax + b = 0, zero is at x = -b/a
+    """
+    # Remove spaces
+    s = linear_str.replace(" ", "")
+
+    # Initialize coefficients
+    a, b = 0, 0
+
+    # Pattern for x term: coefficient (optional) * x
+    x_pattern = r'([+-]?\d*\.?\d*)x'
+    x_match = re.search(x_pattern, s)
+    if x_match:
+        coef = x_match.group(1)
+        if coef == '' or coef == '+':
+            a = 1
+        elif coef == '-':
+            a = -1
+        else:
+            a = float(coef)
+
+    # Pattern for constant term: number not attached to x
+    # Remove the x term first, then find remaining number
+    temp_s = re.sub(r'[+-]?\d*\.?\d*x', '', s)
+    const_pattern = r'([+-]?\d+\.?\d*)'
+    const_matches = re.findall(const_pattern, temp_s)
+    if const_matches:
+        b = float(const_matches[0])
+
+    # Solve ax + b = 0 -> x = -b/a
+    if a != 0:
+        zero = -b / a
+        return zero
+    else:
+        return None
+
+
 def find_domain_exclusions(denominator_str, verbose=True):
     """
     Find the values excluded from the domain.
@@ -233,6 +298,27 @@ def find_domain_exclusions(denominator_str, verbose=True):
             print("Denominator is already in factored form.")
             print()
         return parse_factored_form(denominator_str)
+
+    # Check if it's a simple linear expression
+    elif is_linear_form(denominator_str):
+        if verbose:
+            print("Denominator is a linear expression.")
+            print("Setting equal to zero to find exclusion...")
+            print()
+
+        # Parse and find the zero
+        zero = parse_linear(denominator_str)
+
+        if zero is not None:
+            if verbose:
+                print(f"{denominator_str} = 0")
+                print(f"Solving for x: x = {format_number(zero)}")
+                print()
+                print(f"This value makes the denominator zero, so it is EXCLUDED from the domain.")
+                print()
+            return [zero]
+        else:
+            return []
 
     # Check if it's a quadratic that needs factoring
     elif is_quadratic_form(denominator_str):
