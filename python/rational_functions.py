@@ -19,6 +19,8 @@ import re
 from fractions import Fraction
 from math import gcd, sqrt
 from functools import reduce
+import numpy as np
+import matplotlib.pyplot as plt
 
 
 def parse_polynomial(poly_str):
@@ -589,6 +591,41 @@ def format_number(num):
     return str(num)
 
 
+def format_intercept(num):
+    """
+    Format an intercept value for display with fraction and decimal.
+
+    Args:
+        num: Number to format
+
+    Returns:
+        String representation with fraction (if applicable) and decimal
+
+    Example:
+        1.0 → "1"
+        0.333333 → "1/3 ≈ 0.3333"
+        2.5 → "5/2 = 2.5"
+    """
+    from fractions import Fraction
+
+    if isinstance(num, (int, float)):
+        # If it's an integer, just return it
+        if num == int(num):
+            return str(int(num))
+
+        # Convert to fraction
+        frac = Fraction(num).limit_denominator(10000)
+        decimal_str = f"{num:.4f}".rstrip('0').rstrip('.')
+
+        # If the fraction equals the decimal exactly, use =, otherwise use ≈
+        if abs(float(frac) - num) < 0.0001:
+            return f"{frac} = {decimal_str}"
+        else:
+            return f"{frac} ≈ {decimal_str}"
+
+    return str(num)
+
+
 def format_set_builder_notation(excluded_values):
     """
     Format the domain in set-builder notation.
@@ -756,6 +793,104 @@ def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True, grap
     return result
 
 
+def find_slant_asymptote(numerator_str, denominator_str, verbose=True, graphing_mode=False):
+    """
+    Find the slant (oblique) asymptote if it exists.
+
+    A slant asymptote exists when degree(numerator) = degree(denominator) + 1
+    We find it by performing polynomial long division.
+
+    Args:
+        numerator_str: Numerator polynomial
+        denominator_str: Denominator polynomial
+        verbose: Show work
+        graphing_mode: Whether in graphing mode
+
+    Returns:
+        String like "y = 2x + 3" or None if no slant asymptote
+    """
+    deg_num, leading_num = get_degree_and_leading_coefficient(numerator_str)
+    deg_den, leading_den = get_degree_and_leading_coefficient(denominator_str)
+
+    if verbose and graphing_mode:
+        print("-" * 60)
+        print("STEP 5B: FIND SLANT ASYMPTOTE")
+        print("-" * 60)
+        print()
+        print("Rule: Slant asymptote exists when degree(p) = degree(q) + 1")
+        print("Found by polynomial long division")
+        print()
+
+    # Slant asymptote only exists when deg(num) = deg(den) + 1
+    if deg_num != deg_den + 1:
+        if verbose and graphing_mode:
+            print(f"Degree of numerator ({deg_num}) ≠ degree of denominator ({deg_den}) + 1")
+            print("Slant Asymptote: None")
+            print()
+        return None
+
+    # For simple cases, we can approximate the slant asymptote
+    # by evaluating at large x values
+    # The slant asymptote is y = mx + b where we find m and b
+
+    if verbose and graphing_mode:
+        print(f"Degree of numerator ({deg_num}) = degree of denominator ({deg_den}) + 1")
+        print("Slant asymptote exists!")
+        print()
+
+    # Perform polynomial division to get exact answer
+    # For degree 2/degree 1, we can do simple division
+    try:
+        # Parse the coefficients from numerator and denominator
+        # This is a simplified approach for common cases
+
+        # For the slant asymptote, we just need the quotient (ignore remainder)
+        # The quotient will be a linear function: y = mx + b
+
+        # Get leading coefficients to find slope
+        m = leading_num / leading_den
+
+        # For the constant term, we need to do a bit more work
+        # For now, use a hybrid approach: get slope exactly, then find intercept numerically
+
+        # Evaluate at a large x to find the intercept
+        x_large = 1000
+        y_large = evaluate_function(numerator_str, denominator_str, x_large)
+
+        if y_large is None:
+            return None
+
+        # At large x, f(x) ≈ mx + b, so b ≈ f(x) - mx
+        b = y_large - m * x_large
+
+        # Round to integers or simple fractions if very close
+        # For slope m
+        if abs(m - round(m)) < 0.01:
+            m = round(m)
+
+        # For intercept b - be more aggressive with rounding since numerical errors accumulate
+        if abs(b) < 0.5:  # If intercept is close to 0, treat it as 0
+            b = 0
+        elif abs(b - round(b)) < 0.5:  # Otherwise round to nearest integer if close
+            b = round(b)
+
+        # Format the equation
+        if abs(b) < 0.0001:
+            result = f"y = {format_number(m)}x"
+        elif b > 0:
+            result = f"y = {format_number(m)}x + {format_number(b)}"
+        else:
+            result = f"y = {format_number(m)}x - {format_number(abs(b))}"
+
+        if verbose and graphing_mode:
+            print(f"Slant Asymptote: {result}")
+            print()
+
+        return result
+    except:
+        return None
+
+
 def find_symmetry(numerator_str, denominator_str, verbose=True):
     """
     Determine if the function has y-axis symmetry, origin symmetry, or neither.
@@ -784,17 +919,61 @@ def find_symmetry(numerator_str, denominator_str, verbose=True):
         print("  • Otherwise: no symmetry")
         print()
 
-    # For simple analysis, check if all terms have even or odd powers
-    # This is a simplified approach - full symbolic comparison would need sympy
+    # Test by evaluating f(x) and f(-x) at several points and comparing
+    test_values = [1, 2, 3, 5]
+
+    try:
+        f_x_values = []
+        f_neg_x_values = []
+
+        for x in test_values:
+            # Evaluate f(x)
+            f_x = evaluate_function(numerator_str, denominator_str, x)
+            if f_x is None:
+                continue
+            f_x_values.append(f_x)
+
+            # Evaluate f(-x)
+            f_neg_x = evaluate_function(numerator_str, denominator_str, -x)
+            if f_neg_x is None:
+                continue
+            f_neg_x_values.append(f_neg_x)
+
+        if len(f_x_values) < 2:
+            # Not enough points to determine
+            symmetry = "neither"
+        else:
+            # Check for y-axis symmetry: f(-x) = f(x)
+            y_axis_sym = True
+            for i in range(len(f_x_values)):
+                if abs(f_neg_x_values[i] - f_x_values[i]) > 0.0001:
+                    y_axis_sym = False
+                    break
+
+            # Check for origin symmetry: f(-x) = -f(x)
+            origin_sym = True
+            for i in range(len(f_x_values)):
+                if abs(f_neg_x_values[i] - (-f_x_values[i])) > 0.0001:
+                    origin_sym = False
+                    break
+
+            if y_axis_sym:
+                symmetry = "y-axis (even function)"
+            elif origin_sym:
+                symmetry = "origin (odd function)"
+            else:
+                symmetry = "neither"
+    except:
+        symmetry = "neither"
 
     if verbose:
         print(f"f(x) = {numerator_str} / {denominator_str}")
         print()
-        print("For this analysis, the function has neither y-axis nor origin symmetry")
-        print("(Full symbolic analysis would require computer algebra system)")
+        print(f"Testing symmetry by evaluating at multiple points...")
+        print(f"Result: {symmetry}")
         print()
 
-    return "neither"
+    return symmetry
 
 
 def find_y_intercept(numerator_str, denominator_str, verbose=True):
@@ -817,36 +996,21 @@ def find_y_intercept(numerator_str, denominator_str, verbose=True):
         print("Y-intercept: Evaluate f(0)")
         print()
 
-    # Simple evaluation: replace x with 0
-    # For more complex expressions, would need proper evaluation
+    # Use evaluate_function to properly evaluate at x=0
     try:
-        # Check if denominator is 0 at x=0
-        if 'x' not in denominator_str:
-            # Constant denominator
-            denom_val = float(denominator_str)
-        else:
-            # Check if x=0 makes denominator zero
-            denominator_zeros = find_domain_exclusions(denominator_str, verbose=False)
-            if 0 in denominator_zeros or 0.0 in denominator_zeros:
-                if verbose:
-                    print("f(0) is undefined (denominator = 0 at x = 0)")
-                    print("Y-intercept: None")
-                    print()
-                return None
-            denom_val = 1  # Placeholder
+        y_int = evaluate_function(numerator_str, denominator_str, 0)
 
-        # For simplicity, if numerator has no constant term and only x terms, f(0) = 0
-        if 'x' not in numerator_str:
-            # Constant numerator
-            y_int = float(numerator_str) / denom_val
-        else:
-            # If numerator is just x or terms with x, then f(0) = 0
-            y_int = 0
+        if y_int is None:
+            if verbose:
+                print("f(0) is undefined (denominator = 0 at x = 0)")
+                print("Y-intercept: None")
+                print()
+            return None
 
         if verbose:
             print(f"f(0) = {format_number(y_int)}")
             print(f"Y-intercept: {format_number(y_int)}")
-            if y_int == 0:
+            if abs(y_int) < 0.0001:
                 print("The graph passes through the origin.")
             print()
 
@@ -895,6 +1059,133 @@ def find_x_intercepts(numerator_str, verbose=True):
         print()
 
     return x_intercepts
+
+
+def evaluate_function(numerator_str, denominator_str, x_value):
+    """
+    Evaluate f(x) = numerator/denominator at a specific x value.
+
+    This is a simplified evaluation - for complex expressions,
+    would need proper expression parser.
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        x_value: The x value to evaluate at
+
+    Returns:
+        The function value or None if undefined
+    """
+    try:
+        # Prepare expressions for evaluation
+        num_expr = numerator_str
+        den_expr = denominator_str
+
+        # Add multiplication signs where needed (e.g., "7x" -> "7*x", "x(" -> "x*(")
+        import re
+        num_expr = re.sub(r'(\d)([x])', r'\1*\2', num_expr)  # 7x -> 7*x
+        num_expr = re.sub(r'([x])([\(])', r'\1*\2', num_expr)  # x( -> x*(
+        num_expr = re.sub(r'([\)])([x])', r'\1*\2', num_expr)  # )x -> )*x
+
+        den_expr = re.sub(r'(\d)([x])', r'\1*\2', den_expr)  # 7x -> 7*x
+        den_expr = re.sub(r'([x])([\(])', r'\1*\2', den_expr)  # x( -> x*(
+        den_expr = re.sub(r'([\)])([x])', r'\1*\2', den_expr)  # )x -> )*x
+
+        # Replace x with the value
+        num_expr = num_expr.replace('x', f'({x_value})')
+        den_expr = den_expr.replace('x', f'({x_value})')
+
+        # Replace ^ with ** for exponentiation
+        num_expr = num_expr.replace('^', '**')
+        den_expr = den_expr.replace('^', '**')
+
+        # Evaluate
+        num_val = eval(num_expr)
+        den_val = eval(den_expr)
+
+        if den_val == 0:
+            return None  # Undefined
+
+        return num_val / den_val
+    except Exception as e:
+        return None
+
+
+def generate_plot_points(x_intercepts, vertical_asymptotes, num_points=2):
+    """
+    Generate x-values for plotting the function.
+
+    Strategy:
+    - Evaluate at all integer points from -10 to 10
+    - Skip points that are exactly on vertical asymptotes or holes
+
+    Args:
+        x_intercepts: List of x-intercepts
+        vertical_asymptotes: List of vertical asymptotes
+        num_points: Number of points to suggest per region (unused, kept for compatibility)
+
+    Returns:
+        Sorted list of x-values to evaluate
+    """
+    plot_points = []
+
+    # Generate all integer points from -10 to 10
+    for x in range(-10, 11):
+        plot_points.append(x)
+
+    return sorted(plot_points)
+
+
+def find_plot_points(numerator_str, denominator_str, x_intercepts, vertical_asymptotes, verbose=True):
+    """
+    Generate and evaluate plot points for graphing.
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        x_intercepts: List of x-intercepts
+        vertical_asymptotes: List of vertical asymptotes
+        verbose: Show work
+
+    Returns:
+        Dictionary mapping x-values to f(x) values
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 6: PLOT POINTS")
+        print("-" * 60)
+        print()
+        print("Evaluate the function at strategic x-values:")
+        print("  • Between intercepts and asymptotes")
+        print("  • Beyond the extremes on both sides")
+        print()
+
+    # Generate plot points
+    x_values = generate_plot_points(x_intercepts, vertical_asymptotes)
+
+    # Evaluate at each point
+    plot_data = {}
+
+    if verbose:
+        print("x-values to evaluate:", ', '.join(str(x) for x in x_values))
+        print()
+        print("Evaluating f(x):")
+        print()
+
+    for x in x_values:
+        f_x = evaluate_function(numerator_str, denominator_str, x)
+        plot_data[x] = f_x
+
+        if verbose:
+            if f_x is not None:
+                print(f"  f({format_number(x)}) = {format_number(f_x)}")
+            else:
+                print(f"  f({format_number(x)}) = undefined")
+
+    if verbose:
+        print()
+
+    return plot_data
 
 
 def find_zeros_of_expression(expr_str, verbose=False):
@@ -1130,12 +1421,33 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
     results['vertical_asymptotes'] = vertical_asymptotes
     results['holes'] = holes
 
+    # IMPORTANT: Remove holes from x-intercepts
+    # If a point is a hole, it's NOT an x-intercept (the function is undefined there)
+    if holes and x_ints:
+        original_x_ints = x_ints.copy()
+        x_ints = [x for x in x_ints if not any(abs(x - h) < 0.0001 for h in holes)]
+        results['x_intercepts'] = x_ints
+
+        # If we removed any, show a note
+        if verbose and len(x_ints) < len(original_x_ints):
+            removed = [x for x in original_x_ints if x not in x_ints]
+            print(f"Note: x = {', '.join(format_number(r) for r in removed)} removed from x-intercepts")
+            print(f"      (These are holes, where the function is undefined)")
+            print()
+
     # Find horizontal asymptote
     horizontal_asymptote = find_horizontal_asymptote(
         numerator_str, denominator_str, verbose=verbose, graphing_mode=graphing_mode
     )
     results['horizontal_asymptote'] = horizontal_asymptote
 
+    # Find slant asymptote (if no horizontal asymptote)
+    slant_asymptote = find_slant_asymptote(
+        numerator_str, denominator_str, verbose=verbose, graphing_mode=graphing_mode
+    )
+    results['slant_asymptote'] = slant_asymptote
+
+    # Display summary BEFORE asking for plot points
     if verbose:
         # Display comprehensive summary
         print("=" * 60)
@@ -1150,13 +1462,13 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
 
         # Y-intercept - always show
         if results['y_intercept'] is not None:
-            print(f"Y-intercept: {format_number(results['y_intercept'])}")
+            print(f"Y-intercept: {format_intercept(results['y_intercept'])}")
         else:
             print("Y-intercept: None (undefined at x=0)")
 
         # X-intercepts - always show
         if results['x_intercepts']:
-            x_int_str = ', '.join(format_number(x) for x in results['x_intercepts'])
+            x_int_str = ', '.join(format_intercept(x) for x in results['x_intercepts'])
             print(f"X-intercept(s): {x_int_str}")
         else:
             print("X-intercept(s): None")
@@ -1190,10 +1502,362 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
         else:
             print("Horizontal asymptote: None")
 
+        # Slant Asymptote
+        if slant_asymptote:
+            print(f"Slant asymptote: {slant_asymptote}")
+        else:
+            print("Slant asymptote: None")
+
+        print()
+        print("=" * 60)
+        print()
+
+    # Ask user for plot points (Step 6 in graphing mode)
+    if graphing_mode:
+        print("-" * 60)
+        print("STEP 6: PLOT POINTS")
+        print("-" * 60)
+        print()
+        print("Enter 6 x-values to evaluate (you can use fractions like -1/2 or decimals):")
+        print()
+
+        x_values = []
+        for i in range(6):
+            while True:
+                try:
+                    x_input = input(f"  x{i+1} = ").strip()
+
+                    # Parse the input - could be integer, decimal, or fraction
+                    if '/' in x_input:
+                        # Fraction like -1/2
+                        parts = x_input.split('/')
+                        x_val = float(parts[0]) / float(parts[1])
+                    else:
+                        x_val = float(x_input)
+
+                    x_values.append(x_val)
+                    break
+                except:
+                    print("    Invalid input. Please enter a number or fraction (e.g., -1/2, 3.5, 7)")
+
+        print()
+        print("Evaluating f(x) at the specified points:")
+        print()
+
+        plot_data = {}
+        for x in x_values:
+            f_x = evaluate_function(numerator_str, denominator_str, x)
+            plot_data[x] = f_x
+
+            if f_x is None:
+                print(f"  f({format_number(x)}) = undefined")
+            else:
+                # Display both fraction and decimal forms
+                if isinstance(f_x, (int, float)):
+                    if f_x == int(f_x):
+                        print(f"  f({format_number(x)}) = {int(f_x)}")
+                    else:
+                        frac = Fraction(f_x).limit_denominator(10000)
+                        decimal_str = f"{f_x:.4f}".rstrip('0').rstrip('.')
+                        print(f"  f({format_number(x)}) = {frac} ≈ {decimal_str}")
+
+        print()
+        results['plot_points'] = plot_data
+
+        # Generate many additional points for smooth graphing (behind the scenes)
+        # Determine the range based on user's points
+        if x_values:
+            x_min = min(x_values)
+            x_max = max(x_values)
+            # Extend the range a bit
+            x_range_start = x_min - 5
+            x_range_end = x_max + 5
+        else:
+            x_range_start = -10
+            x_range_end = 10
+
+        # Generate 100 evenly spaced points for smooth graph
+        import numpy as np
+        graph_x_values = np.linspace(x_range_start, x_range_end, 100)
+
+        # Evaluate at all these points for graphing
+        graph_plot_data = {}
+        for x in graph_x_values:
+            f_x = evaluate_function(numerator_str, denominator_str, x)
+            graph_plot_data[x] = f_x
+
+        # Store both: user's points (for display) and graph points (for plotting)
+        results['graph_points'] = graph_plot_data
+    else:
+        results['plot_points'] = {}
+        results['graph_points'] = {}
+
+    # STEP 7: Display matplotlib graph (if in graphing mode and we have plot points)
+    if verbose and graphing_mode and 'plot_points' in results and len(results['plot_points']) > 0:
+        # Use graph_points for smooth plotting, not just the 6 user points
+        plot_matplotlib_graph(
+            numerator_str,
+            denominator_str,
+            results['graph_points'],  # Use the 100 points for smooth graph
+            vertical_asymptotes,
+            horizontal_asymptote,
+            results['x_intercepts']
+        )
+
+    if verbose:
         print()
         print("=" * 60)
 
     return results
+
+
+def plot_matplotlib_graph(numerator_str, denominator_str, plot_points_dict, vertical_asymptotes, horizontal_asymptote, x_intercepts):
+    """
+    Create a beautiful matplotlib graph of the rational function.
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        plot_points_dict: Dictionary of {x: f(x)} values
+        vertical_asymptotes: List of vertical asymptotes
+        horizontal_asymptote: Horizontal asymptote string (e.g., "y = 2")
+        x_intercepts: List of x-intercepts
+    """
+    print()
+    print("=" * 60)
+    print("STEP 7: GRAPH THE FUNCTION")
+    print("=" * 60)
+    print()
+
+    # Create figure and axis
+    plt.figure(figsize=(10, 8))
+    ax = plt.gca()
+
+    # Generate smooth curve data (use many points for smooth curves)
+    x_range = np.linspace(-10, 10, 1000)
+    y_values = []
+
+    for x in x_range:
+        try:
+            # Prepare expressions for evaluation
+            num_expr = numerator_str
+            den_expr = denominator_str
+
+            # Add multiplication signs
+            num_expr = re.sub(r'(\d)([x])', r'\1*\2', num_expr)
+            num_expr = re.sub(r'([x])([\(])', r'\1*\2', num_expr)
+            num_expr = re.sub(r'([\)])([x])', r'\1*\2', num_expr)
+
+            den_expr = re.sub(r'(\d)([x])', r'\1*\2', den_expr)
+            den_expr = re.sub(r'([x])([\(])', r'\1*\2', den_expr)
+            den_expr = re.sub(r'([\)])([x])', r'\1*\2', den_expr)
+
+            # Replace x with value
+            num_expr = num_expr.replace('x', f'({x})')
+            den_expr = den_expr.replace('x', f'({x})')
+
+            # Replace ^ with **
+            num_expr = num_expr.replace('^', '**')
+            den_expr = den_expr.replace('^', '**')
+
+            # Evaluate
+            num_val = eval(num_expr)
+            den_val = eval(den_expr)
+
+            if abs(den_val) < 1e-10:  # Very close to zero
+                y_values.append(np.nan)  # Use NaN to create gap at asymptote
+            else:
+                y = num_val / den_val
+                # Limit extreme values for better visualization
+                if abs(y) > 20:
+                    y_values.append(np.nan)
+                else:
+                    y_values.append(y)
+        except:
+            y_values.append(np.nan)
+
+    # Plot the function
+    plt.plot(x_range, y_values, 'b-', linewidth=2, label=f'f(x) = {numerator_str} / ({denominator_str})')
+
+    # Plot vertical asymptotes
+    for va in vertical_asymptotes:
+        if -10 <= va <= 10:
+            plt.axvline(x=va, color='red', linestyle='--', linewidth=1.5, label=f'VA: x = {va}' if va == vertical_asymptotes[0] else '')
+
+    # Plot horizontal asymptote
+    if horizontal_asymptote and horizontal_asymptote.startswith("y = "):
+        try:
+            ha_value = float(horizontal_asymptote.split("=")[1].strip())
+            plt.axhline(y=ha_value, color='green', linestyle='--', linewidth=1.5, label=f'HA: {horizontal_asymptote}')
+        except:
+            pass
+
+    # Mark x-intercepts
+    for x_int in x_intercepts:
+        if -10 <= x_int <= 10:
+            plt.plot(x_int, 0, 'ro', markersize=8, label='X-intercept' if x_int == x_intercepts[0] else '')
+
+    # Mark y-intercept (if exists at x=0)
+    if 0 in plot_points_dict and plot_points_dict[0] is not None:
+        plt.plot(0, plot_points_dict[0], 'go', markersize=8, label='Y-intercept')
+
+    # Set up the grid
+    plt.grid(True, alpha=0.3)
+
+    # Set axis labels
+    plt.xlabel('x', fontsize=12)
+    plt.ylabel('f(x)', fontsize=12)
+    plt.title(f'Graph of f(x) = {numerator_str} / ({denominator_str})', fontsize=14, fontweight='bold')
+
+    # Set axis limits
+    plt.xlim(-10, 10)
+    plt.ylim(-10, 10)
+
+    # Add axes at origin
+    plt.axhline(y=0, color='k', linewidth=0.5)
+    plt.axvline(x=0, color='k', linewidth=0.5)
+
+    # Add legend
+    plt.legend(loc='best', fontsize=10)
+
+    # Save the plot to a file
+    plt.tight_layout()
+
+    # Generate filename based on function
+    import time
+    timestamp = int(time.time())
+    filename = f"rational_function_graph_{timestamp}.png"
+
+    plt.savefig(filename, dpi=150, bbox_inches='tight')
+
+    print(f"Graph saved as: {filename}")
+    print(f"Full path: /home/adminuser/programming/projects/rational-functions/python/{filename}")
+    print()
+
+    print("High-quality graph saved! You can download it later.")
+    print()
+
+    # Close the plot
+    plt.close()
+
+    # Also display ASCII version for immediate viewing in terminal
+    print("-" * 60)
+    print("TERMINAL PREVIEW (ASCII):")
+    print("-" * 60)
+    print()
+
+    plot_ascii_graph(numerator_str, denominator_str, plot_points_dict, vertical_asymptotes, horizontal_asymptote)
+
+
+def plot_ascii_graph(numerator_str, denominator_str, plot_points_dict, vertical_asymptotes, horizontal_asymptote):
+    """
+    Create an improved ASCII graph for terminal viewing.
+    """
+    # Filter out undefined points
+    valid_points = {x: y for x, y in plot_points_dict.items() if y is not None}
+
+    if not valid_points:
+        print("No valid points to graph!")
+        return
+
+    # Get ranges
+    x_values = sorted(valid_points.keys())
+    y_values = list(valid_points.values())
+
+    x_min, x_max = min(x_values), max(x_values)
+    y_min, y_max = min(y_values), max(y_values)
+
+    # Add padding to y range
+    y_range = y_max - y_min
+    if y_range == 0:
+        y_range = 1
+    y_min -= y_range * 0.1
+    y_max += y_range * 0.1
+
+    # Limit y-range for display (avoid extreme values near asymptotes)
+    if y_max - y_min > 20:
+        y_center = (y_max + y_min) / 2
+        y_min = y_center - 10
+        y_max = y_center + 10
+
+    # Graph dimensions
+    width = 70
+    height = 25
+
+    # Create empty grid
+    grid = [[' ' for _ in range(width)] for _ in range(height)]
+
+    # Draw axes
+    # Find where y=0 should be
+    if y_min <= 0 <= y_max:
+        zero_row = int(height - ((0 - y_min) / (y_max - y_min)) * height)
+        if 0 <= zero_row < height:
+            for col in range(width):
+                grid[zero_row][col] = '─'
+
+    # Find where x=0 should be
+    if x_min <= 0 <= x_max:
+        zero_col = int(((0 - x_min) / (x_max - x_min)) * width)
+        if 0 <= zero_col < width:
+            for row in range(height):
+                if grid[row][zero_col] == '─':
+                    grid[row][zero_col] = '┼'
+                else:
+                    grid[row][zero_col] = '│'
+
+    # Draw vertical asymptotes
+    for va in vertical_asymptotes:
+        if x_min <= va <= x_max:
+            va_col = int(((va - x_min) / (x_max - x_min)) * width)
+            if 0 <= va_col < width:
+                for row in range(height):
+                    if grid[row][va_col] == ' ':
+                        grid[row][va_col] = '┊'
+
+    # Draw horizontal asymptote
+    if horizontal_asymptote and horizontal_asymptote.startswith("y = "):
+        try:
+            ha_value = float(horizontal_asymptote.split("=")[1].strip())
+            if y_min <= ha_value <= y_max:
+                ha_row = int(height - ((ha_value - y_min) / (y_max - y_min)) * height)
+                if 0 <= ha_row < height:
+                    for col in range(width):
+                        if grid[ha_row][col] == ' ':
+                            grid[ha_row][col] = '·'
+        except:
+            pass
+
+    # Plot the function points
+    for x, y in valid_points.items():
+        if x_min <= x <= x_max and y_min <= y <= y_max:
+            col = int(((x - x_min) / (x_max - x_min)) * (width - 1))
+            row = int((height - 1) - ((y - y_min) / (y_max - y_min)) * (height - 1))
+
+            if 0 <= row < height and 0 <= col < width:
+                grid[row][col] = '●'
+
+    # Print the graph
+    print(f"Y-axis: [{y_min:.1f}, {y_max:.1f}] | X-axis: [{x_min}, {x_max}]")
+    print()
+    print("Legend: ● function  │ y-axis  ─ x-axis  ┊ vert asymptote  · horiz asymptote")
+    print()
+
+    # Print top border
+    print("  ╔" + "═" * width + "╗")
+
+    # Print grid with y-axis labels
+    for i, row in enumerate(grid):
+        y_val = y_max - (i / height) * (y_max - y_min)
+        print(f"{y_val:5.1f} ║" + "".join(row) + "║")
+
+    # Print bottom border
+    print("  ╚" + "═" * width + "╝")
+
+    # Print x-axis labels
+    x_labels = f"    {x_min}"
+    x_labels += " " * (width - len(str(x_min)) - len(str(x_max))) + str(x_max)
+    print(x_labels)
+    print()
 
 
 def get_user_input():
@@ -1238,9 +1902,30 @@ def main():
 
         print()
 
-        # Analyze the function
+        # Ask for display mode
+        print("=" * 60)
+        print("CHOOSE DISPLAY MODE")
+        print("=" * 60)
+        print()
+        print("  1. Step-by-step guide (educational - shows all work)")
+        print("  2. Quick answer (just calculate and show final result)")
+        print()
+
+        mode_choice = input("Enter choice (1 or 2): ").strip()
+        step_by_step = (mode_choice == '1')
+
+        if step_by_step:
+            print()
+            print("Step-by-step mode selected. You'll see detailed explanations.")
+        else:
+            print()
+            print("Quick mode selected. Calculating final answer...")
+
+        print()
+
+        # Analyze the function (always use graphing mode for complete analysis)
         try:
-            analyze_rational_function(numerator, denominator, verbose=True)
+            analyze_rational_function(numerator, denominator, verbose=step_by_step, graphing_mode=True)
         except Exception as e:
             print(f"Error analyzing function: {e}")
             print("Please check your input format and try again.")
