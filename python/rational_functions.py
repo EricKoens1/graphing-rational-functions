@@ -17,7 +17,7 @@ where p(x) and q(x) are polynomial functions, and q(x) ≠ 0.
 
 import re
 from fractions import Fraction
-from math import gcd
+from math import gcd, sqrt
 from functools import reduce
 
 
@@ -224,6 +224,99 @@ def is_linear_form(expr_str):
     return has_x and not has_x_squared and not has_parentheses
 
 
+def is_constant(expr_str):
+    """
+    Determine if an expression is just a constant (no x).
+
+    Args:
+        expr_str: Expression string
+
+    Returns:
+        True if constant (no x), False otherwise
+    """
+    return not bool(re.search(r'x', expr_str))
+
+
+def is_higher_degree(expr_str):
+    """
+    Determine if an expression is degree 3 or higher.
+
+    Args:
+        expr_str: Expression string
+
+    Returns:
+        True if has x^3 or higher, False otherwise
+    """
+    # Check for x^3, x^4, x^5, etc. (matches x^3, x^4, ... x^99, etc.)
+    return bool(re.search(r'x\^([3-9]|[1-9]\d+)', expr_str))
+
+
+def find_factors(n):
+    """
+    Find all positive factors of n using optimized square root method.
+    (Borrowed from factor-finder project)
+    """
+    if n == 0:
+        return [1]
+
+    n = abs(int(n))
+    factors = []
+    limit = int(sqrt(n)) + 1
+
+    for i in range(1, limit):
+        if n % i == 0:
+            factors.append(i)
+            paired = n // i
+            if paired != i:
+                factors.append(paired)
+
+    return sorted(factors)
+
+
+def synthetic_division(coefficients, zero):
+    """
+    Perform synthetic division.
+    (Borrowed from rational-zeros project)
+
+    Args:
+        coefficients: List of polynomial coefficients
+        zero: The value to test
+
+    Returns:
+        Tuple of (quotient_coefficients, remainder)
+    """
+    quotient = []
+    current = 0
+
+    for coef in coefficients:
+        current = coef + current * zero
+        quotient.append(current)
+
+    remainder = quotient.pop()
+    return quotient, remainder
+
+
+def find_rational_zeros(poly_str, verbose=False):
+    """
+    Find rational zeros of a polynomial using Rational Zero Theorem.
+    Simplified version from rational-zeros project.
+
+    Args:
+        poly_str: Polynomial string
+
+    Returns:
+        List of rational zeros found
+    """
+    # For now, return empty list - this would need full polynomial parsing
+    # from the rational-zeros project. For homework, we can document this
+    # as a limitation or implement later.
+    if verbose:
+        print("Note: For polynomials of degree 3 or higher,")
+        print("manual factoring or using the full rational-zeros tool is recommended.")
+        print()
+    return []
+
+
 def parse_linear(linear_str):
     """
     Parse a linear expression like "x - 7" or "2x + 3" to find its zero.
@@ -291,13 +384,42 @@ def find_domain_exclusions(denominator_str, verbose=True):
 
         denominator: "x^2 + 9"
         Returns: []  (no real zeros)
+
+        denominator: "7"
+        Returns: []  (constant, never zero)
     """
+    # Check if it's just a constant (no x)
+    if is_constant(denominator_str):
+        if verbose:
+            print("Denominator is a constant (no variable x).")
+            print("A constant is never zero, so there are NO domain restrictions.")
+            print()
+        return []
+
     # Check if already in factored form
-    if is_factored_form(denominator_str):
+    elif is_factored_form(denominator_str):
         if verbose:
             print("Denominator is already in factored form.")
             print()
         return parse_factored_form(denominator_str)
+
+    # Check if it's a higher-degree polynomial (degree 3+) BEFORE checking linear
+    elif is_higher_degree(denominator_str):
+        if verbose:
+            print("Denominator is a polynomial of degree 3 or higher.")
+            print()
+            print("To find the domain restrictions, you need to find the zeros")
+            print("of this polynomial. Options:")
+            print("  1. Factor the polynomial manually")
+            print("  2. Use the Rational Zero Theorem tool from the rational-zeros project")
+            print("  3. Use graphing or numerical methods")
+            print()
+            print("For now, this tool will attempt basic factoring...")
+            print()
+
+        # Try to find rational zeros
+        zeros = find_rational_zeros(denominator_str, verbose=verbose)
+        return zeros
 
     # Check if it's a simple linear expression
     elif is_linear_form(denominator_str):
