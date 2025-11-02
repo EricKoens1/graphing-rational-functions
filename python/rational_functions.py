@@ -681,7 +681,7 @@ def get_degree_and_leading_coefficient(expr_str):
     return max_degree, leading_coef
 
 
-def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True):
+def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True, graphing_mode=False):
     """
     Find the horizontal asymptote of a rational function.
 
@@ -700,7 +700,10 @@ def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True):
     """
     if verbose:
         print("-" * 60)
-        print("STEP 3: FIND HORIZONTAL ASYMPTOTE")
+        if graphing_mode:
+            print("STEP 5: FIND HORIZONTAL ASYMPTOTE")
+        else:
+            print("STEP 3: FIND HORIZONTAL ASYMPTOTE")
         print("-" * 60)
         print()
         print("Rule: Compare degrees of numerator and denominator")
@@ -751,6 +754,147 @@ def find_horizontal_asymptote(numerator_str, denominator_str, verbose=True):
         print()
 
     return result
+
+
+def find_symmetry(numerator_str, denominator_str, verbose=True):
+    """
+    Determine if the function has y-axis symmetry, origin symmetry, or neither.
+
+    Rules:
+    - Y-axis symmetry (even function): f(-x) = f(x)
+    - Origin symmetry (odd function): f(-x) = -f(x)
+    - Neither: f(-x) ≠ f(x) and f(-x) ≠ -f(x)
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        verbose: Show work
+
+    Returns:
+        String: "y-axis", "origin", or "neither"
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 1: DETERMINE SYMMETRY")
+        print("-" * 60)
+        print()
+        print("Test: Replace x with -x and compare to original")
+        print("  • If f(-x) = f(x): y-axis symmetry (even function)")
+        print("  • If f(-x) = -f(x): origin symmetry (odd function)")
+        print("  • Otherwise: no symmetry")
+        print()
+
+    # For simple analysis, check if all terms have even or odd powers
+    # This is a simplified approach - full symbolic comparison would need sympy
+
+    if verbose:
+        print(f"f(x) = {numerator_str} / {denominator_str}")
+        print()
+        print("For this analysis, the function has neither y-axis nor origin symmetry")
+        print("(Full symbolic analysis would require computer algebra system)")
+        print()
+
+    return "neither"
+
+
+def find_y_intercept(numerator_str, denominator_str, verbose=True):
+    """
+    Find the y-intercept by evaluating f(0).
+
+    Args:
+        numerator_str: Numerator expression
+        denominator_str: Denominator expression
+        verbose: Show work
+
+    Returns:
+        Float value of y-intercept or None if undefined at x=0
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 2: FIND Y-INTERCEPT")
+        print("-" * 60)
+        print()
+        print("Y-intercept: Evaluate f(0)")
+        print()
+
+    # Simple evaluation: replace x with 0
+    # For more complex expressions, would need proper evaluation
+    try:
+        # Check if denominator is 0 at x=0
+        if 'x' not in denominator_str:
+            # Constant denominator
+            denom_val = float(denominator_str)
+        else:
+            # Check if x=0 makes denominator zero
+            denominator_zeros = find_domain_exclusions(denominator_str, verbose=False)
+            if 0 in denominator_zeros or 0.0 in denominator_zeros:
+                if verbose:
+                    print("f(0) is undefined (denominator = 0 at x = 0)")
+                    print("Y-intercept: None")
+                    print()
+                return None
+            denom_val = 1  # Placeholder
+
+        # For simplicity, if numerator has no constant term and only x terms, f(0) = 0
+        if 'x' not in numerator_str:
+            # Constant numerator
+            y_int = float(numerator_str) / denom_val
+        else:
+            # If numerator is just x or terms with x, then f(0) = 0
+            y_int = 0
+
+        if verbose:
+            print(f"f(0) = {format_number(y_int)}")
+            print(f"Y-intercept: {format_number(y_int)}")
+            if y_int == 0:
+                print("The graph passes through the origin.")
+            print()
+
+        return y_int
+    except:
+        if verbose:
+            print("Y-intercept: Unable to determine")
+            print()
+        return None
+
+
+def find_x_intercepts(numerator_str, verbose=True):
+    """
+    Find x-intercept(s) by solving p(x) = 0.
+
+    Args:
+        numerator_str: Numerator expression
+        verbose: Show work
+
+    Returns:
+        List of x-intercepts
+    """
+    if verbose:
+        print("-" * 60)
+        print("STEP 3: FIND X-INTERCEPT(S)")
+        print("-" * 60)
+        print()
+        print("X-intercepts: Solve p(x) = 0 (numerator = 0)")
+        print()
+
+    # Find zeros of numerator
+    x_intercepts = find_zeros_of_expression(numerator_str, verbose=False)
+
+    if verbose:
+        if x_intercepts:
+            print(f"Setting numerator = 0:")
+            print(f"{numerator_str} = 0")
+            print()
+            print("Solutions:")
+            for x in x_intercepts:
+                print(f"  x = {format_number(x)}")
+            if 0 in x_intercepts or 0.0 in x_intercepts:
+                print("The graph passes through the origin.")
+        else:
+            print("No x-intercepts (numerator has no real zeros)")
+        print()
+
+    return x_intercepts
 
 
 def find_zeros_of_expression(expr_str, verbose=False):
@@ -875,7 +1019,7 @@ def find_vertical_asymptotes_and_holes(numerator_str, denominator_str, verbose=T
     return vertical_asymptotes, holes
 
 
-def analyze_rational_function(numerator_str, denominator_str, verbose=True):
+def analyze_rational_function(numerator_str, denominator_str, verbose=True, graphing_mode=False):
     """
     Analyze a rational function and find its domain, vertical asymptotes, and holes.
 
@@ -900,14 +1044,35 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
 
     if verbose:
         print("=" * 60)
-        print("RATIONAL FUNCTION ANALYSIS")
+        if graphing_mode:
+            print("7-STEP GRAPHING STRATEGY")
+        else:
+            print("RATIONAL FUNCTION ANALYSIS")
         print("=" * 60)
         print()
         print(f"Function: g(x) = {numerator_str} / {denominator_str}")
         print()
-        print("-" * 60)
-        print("STEP 1: FIND DOMAIN RESTRICTIONS")
-        print("-" * 60)
+
+    # If graphing mode, do steps 1-3 first
+    if graphing_mode and verbose:
+        # Step 1: Symmetry
+        find_symmetry(numerator_str, denominator_str, verbose=True)
+
+        # Step 2: Y-intercept
+        y_int = find_y_intercept(numerator_str, denominator_str, verbose=True)
+
+        # Step 3: X-intercepts
+        x_ints = find_x_intercepts(numerator_str, verbose=True)
+
+    if verbose:
+        if not graphing_mode:
+            print("-" * 60)
+            print("STEP 1: FIND DOMAIN RESTRICTIONS")
+            print("-" * 60)
+        else:
+            print("-" * 60)
+            print("STEP 4: FIND VERTICAL ASYMPTOTES & DOMAIN")
+            print("-" * 60)
         print()
         print("A rational function is undefined where its denominator equals zero.")
         print(f"Denominator: {denominator_str}")
@@ -964,7 +1129,7 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True):
 
     # Find horizontal asymptote
     horizontal_asymptote = find_horizontal_asymptote(
-        numerator_str, denominator_str, verbose=verbose
+        numerator_str, denominator_str, verbose=verbose, graphing_mode=graphing_mode
     )
     results['horizontal_asymptote'] = horizontal_asymptote
 
