@@ -1039,7 +1039,10 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
         'domain_set_builder': '',
         'vertical_asymptotes': [],
         'holes': [],
-        'horizontal_asymptote': None
+        'horizontal_asymptote': None,
+        'symmetry': None,
+        'y_intercept': None,
+        'x_intercepts': []
     }
 
     if verbose:
@@ -1054,15 +1057,18 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
         print()
 
     # If graphing mode, do steps 1-3 first
-    if graphing_mode and verbose:
+    if graphing_mode:
         # Step 1: Symmetry
-        find_symmetry(numerator_str, denominator_str, verbose=True)
+        symmetry = find_symmetry(numerator_str, denominator_str, verbose=verbose)
+        results['symmetry'] = symmetry
 
         # Step 2: Y-intercept
-        y_int = find_y_intercept(numerator_str, denominator_str, verbose=True)
+        y_int = find_y_intercept(numerator_str, denominator_str, verbose=verbose)
+        results['y_intercept'] = y_int
 
         # Step 3: X-intercepts
-        x_ints = find_x_intercepts(numerator_str, verbose=True)
+        x_ints = find_x_intercepts(numerator_str, verbose=verbose)
+        results['x_intercepts'] = x_ints
 
     if verbose:
         if not graphing_mode:
@@ -1136,57 +1142,60 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
     if verbose:
         # Display comprehensive summary
         print("=" * 60)
-        print("SUMMARY OF ANALYSIS")
+        print("SUMMARY")
         print("=" * 60)
         print()
-        print(f"Function: g(x) = {numerator_str} / {denominator_str}")
+        print(f"Function: f(x) = {numerator_str} / {denominator_str}")
         print()
-        print("-" * 60)
+
+        # Symmetry (if in graphing mode)
+        if graphing_mode:
+            print(f"Symmetry: {results['symmetry']}")
+            print()
+
+        # Intercepts (if in graphing mode)
+        if graphing_mode:
+            if results['y_intercept'] is not None:
+                print(f"Y-intercept: {format_number(results['y_intercept'])}")
+            else:
+                print("Y-intercept: None (undefined at x=0)")
+
+            if results['x_intercepts']:
+                x_int_str = ', '.join(format_number(x) for x in results['x_intercepts'])
+                print(f"X-intercept(s): {x_int_str}")
+            else:
+                print("X-intercept(s): None")
+            print()
 
         # Domain
-        print("DOMAIN:")
-        print("-" * 60)
         if excluded:
-            print(f"Domain restrictions: x ≠ {', '.join(format_number(x) for x in excluded)}")
+            print(f"Domain: All real numbers except x = {', '.join(format_number(x) for x in excluded)}")
         else:
-            print("Domain restrictions: None (all real numbers)")
+            print("Domain: All real numbers")
+        print(f"  Interval notation: {interval_notation}")
         print()
-        print(f"Set-Builder Notation: {set_builder}")
-        print(f"Interval Notation:    {interval_notation}")
-        print()
-        print("-" * 60)
 
         # Vertical Asymptotes
-        print("VERTICAL ASYMPTOTES:")
-        print("-" * 60)
         if vertical_asymptotes:
-            for va in vertical_asymptotes:
-                print(f"x = {format_number(va)}")
+            va_str = ', '.join(f"x = {format_number(va)}" for va in vertical_asymptotes)
+            print(f"Vertical asymptote(s): {va_str}")
         else:
-            print("None")
-        print()
-        print("-" * 60)
+            print("Vertical asymptote(s): None")
 
         # Holes
-        print("HOLES:")
-        print("-" * 60)
         if holes:
-            for hole in holes:
-                print(f"x = {format_number(hole)}")
+            hole_str = ', '.join(f"x = {format_number(h)}" for h in holes)
+            print(f"Hole(s): {hole_str}")
         else:
-            print("None")
-        print()
-        print("-" * 60)
+            print("Hole(s): None")
 
         # Horizontal Asymptote
-        print("HORIZONTAL ASYMPTOTE:")
-        print("-" * 60)
         if horizontal_asymptote:
-            print(horizontal_asymptote)
+            print(f"Horizontal asymptote: {horizontal_asymptote}")
         else:
-            print("None")
-        print()
+            print("Horizontal asymptote: None")
 
+        print()
         print("=" * 60)
 
     return results
