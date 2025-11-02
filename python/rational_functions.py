@@ -1056,19 +1056,16 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
         print(f"Function: g(x) = {numerator_str} / {denominator_str}")
         print()
 
-    # If graphing mode, do steps 1-3 first
-    if graphing_mode:
-        # Step 1: Symmetry
-        symmetry = find_symmetry(numerator_str, denominator_str, verbose=verbose)
-        results['symmetry'] = symmetry
+    # Always calculate symmetry, y-intercept, and x-intercepts
+    # But only show detailed steps in graphing mode
+    symmetry = find_symmetry(numerator_str, denominator_str, verbose=(verbose and graphing_mode))
+    results['symmetry'] = symmetry
 
-        # Step 2: Y-intercept
-        y_int = find_y_intercept(numerator_str, denominator_str, verbose=verbose)
-        results['y_intercept'] = y_int
+    y_int = find_y_intercept(numerator_str, denominator_str, verbose=(verbose and graphing_mode))
+    results['y_intercept'] = y_int
 
-        # Step 3: X-intercepts
-        x_ints = find_x_intercepts(numerator_str, verbose=verbose)
-        results['x_intercepts'] = x_ints
+    x_ints = find_x_intercepts(numerator_str, verbose=(verbose and graphing_mode))
+    results['x_intercepts'] = x_ints
 
     if verbose:
         if not graphing_mode:
@@ -1148,24 +1145,22 @@ def analyze_rational_function(numerator_str, denominator_str, verbose=True, grap
         print(f"Function: f(x) = {numerator_str} / {denominator_str}")
         print()
 
-        # Symmetry (if in graphing mode)
-        if graphing_mode:
-            print(f"Symmetry: {results['symmetry']}")
-            print()
+        # Symmetry - always show
+        print(f"Symmetry: {results['symmetry']}")
 
-        # Intercepts (if in graphing mode)
-        if graphing_mode:
-            if results['y_intercept'] is not None:
-                print(f"Y-intercept: {format_number(results['y_intercept'])}")
-            else:
-                print("Y-intercept: None (undefined at x=0)")
+        # Y-intercept - always show
+        if results['y_intercept'] is not None:
+            print(f"Y-intercept: {format_number(results['y_intercept'])}")
+        else:
+            print("Y-intercept: None (undefined at x=0)")
 
-            if results['x_intercepts']:
-                x_int_str = ', '.join(format_number(x) for x in results['x_intercepts'])
-                print(f"X-intercept(s): {x_int_str}")
-            else:
-                print("X-intercept(s): None")
-            print()
+        # X-intercepts - always show
+        if results['x_intercepts']:
+            x_int_str = ', '.join(format_number(x) for x in results['x_intercepts'])
+            print(f"X-intercept(s): {x_int_str}")
+        else:
+            print("X-intercept(s): None")
+        print()
 
         # Domain
         if excluded:
